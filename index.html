@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elements House</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+            keyframes: {
+                fadeIn: {
+                    '0%': { opacity: '0' },
+                    '100%': { opacity: '1' },
+                }
+            },
+            animation: {
+                'fade-in': 'fadeIn 0.5s ease-out forwards',
+            }
+          }
+        }
+      }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .clickable {
+            cursor: pointer;
+            transition: transform 0.2s ease-in-out;
+        }
+        .clickable:hover {
+            transform: scale(1.05);
+        }
+        #three-container {
+            width: 100%;
+            height: 250px;
+            background-color: #1e293b;
+            border-radius: 12px;
+            margin-bottom: 1.5rem;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-200 antialiased min-h-screen flex flex-col items-center p-4">
+
+    <!-- Main Container -->
+    <div class="w-full max-w-5xl mx-auto bg-slate-800 rounded-3xl shadow-xl p-8 flex flex-col items-center space-y-8">
+        <h1 class="text-5xl font-bold text-center text-sky-400 mb-6 drop-shadow-lg">Elements House</h1>
+        <p class="text-lg text-center text-slate-400 max-w-2xl">
+            Welcome to the Elements House. Click on a room to explore, then click on the items within the room to learn about their chemical elements and molecules.
+        </p>
+
+        <!-- Room Buttons -->
+        <div class="flex flex-wrap justify-center gap-4">
+            <button class="room-btn bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-transform hover:scale-105 active:scale-95" data-room="kitchen">Kitchen</button>
+            <button class="room-btn bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-transform hover:scale-105 active:scale-95" data-room="livingroom">Living Room</button>
+            <button class="room-btn bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-transform hover:scale-105 active:scale-95" data-room="loo">Loo</button>
+            <button class="room-btn bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-transform hover:scale-105 active:scale-95" data-room="bedroom">Bedroom</button>
+            <button class="room-btn bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-transform hover:scale-105 active:scale-95" data-room="office">Office</button>
+        </div>
+
+        <!-- Room SVG Container -->
+        <div id="room-container" class="w-full h-auto max-w-3xl aspect-video rounded-2xl bg-slate-700 shadow-2xl overflow-hidden relative animate-fade-in p-4">
+            <!-- Room SVG will be loaded here via JavaScript -->
+        </div>
+    </div>
+
+    <!-- Item Details Modal -->
+    <div id="modal-overlay" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 z-50 hidden transition-opacity duration-300">
+        <div id="modal-card" class="bg-slate-700 text-white rounded-2xl shadow-2xl p-6 w-full max-w-md mx-auto transform scale-95 transition-transform duration-300">
+            <div class="flex justify-between items-center mb-4">
+                <h2 id="modal-title" class="text-3xl font-bold text-sky-400"></h2>
+                <button id="modal-close-btn" class="text-slate-400 hover:text-white transition-colors duration-200">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm4.59 13.41L13.17 12l3.42-3.41c.39-.39.39-1.02 0-1.41-.39-.39-1.02-.39-1.41 0L12 10.59 8.59 7.17c-.39-.39-1.02-.39-1.41 0-.39.39-.39 1.02 0 1.41L10.59 12l-3.42 3.41c-.39.39-.39 1.02 0 1.41.39.39 1.02.39 1.41 0L12 13.41l3.41 3.42c.39.39 1.02.39 1.41 0 .39-.39.39-1.02 0-1.41z"/></svg>
+                </button>
+            </div>
+            
+            <div id="three-container"></div>
+
+            <div class="space-y-4">
+                <div>
+                    <h3 class="text-xl font-semibold text-slate-300">Materials:</h3>
+                    <p id="modal-material" class="list-disc list-inside mt-2 text-lg text-slate-400"></p>
+                </div>
+                <div>
+                    <h3 class="text-xl font-semibold text-slate-300">Elements:</h3>
+                    <ul id="modal-elements-list" class="list-disc list-inside mt-2 text-lg text-slate-400"></ul>
+                </div>
+                <div>
+                    <h3 class="text-xl font-semibold text-slate-300">Molecules:</h3>
+                    <ul id="modal-molecules-list" class="list-disc list-inside mt-2 text-lg text-slate-400"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Three.js variables
+        let scene, camera, renderer, objectGroup;
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        const threeContainer = document.getElementById('three-container');
+        
+        // New variable to track the currently loaded room
+        let currentRoom = 'kitchen';
+
+        // Function to set up the Three.js scene
+        function initThreeScene() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, threeContainer.clientWidth / threeContainer.clientHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ antialiasing: true });
+            renderer.setSize(threeContainer.clientWidth, threeContainer.clientHeight);
+            renderer.setClearColor(0x1e293b, 1);
+            threeContainer.appendChild(renderer.domElement);
+            camera.position.z = 5;
+
+            // Add lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+            directionalLight.position.set(5, 5, 5).normalize();
+            scene.add(directionalLight);
+
+            // Add mouse controls
+            threeContainer.addEventListener('mousedown', onMouseDown, false);
+            threeContainer.addEventListener('mousemove', onMouseMove, false);
+            threeContainer.addEventListener('mouseup', onMouseUp, false);
+            threeContainer.addEventListener('mouseleave', onMouseUp, false);
+            
+            // Handle window resize
+            window.addEventListener('resize', onWindowResize, false);
+        }
+
+        // Mouse events for rotation
+        function onMouseDown(event) {
+            isDragging = true;
+        }
+
+        function onMouseMove(event) {
+            if (isDragging) {
+                const deltaMove = {
+                    x: event.offsetX - previousMousePosition.x,
+                    y: event.offsetY - previousMousePosition.y
+                };
+                if (objectGroup) {
+                    objectGroup.rotation.y += deltaMove.x * 0.01;
+                    objectGroup.rotation.x += deltaMove.y * 0.01;
+                }
+            }
+            previousMousePosition = { x: event.offsetX, y: event.offsetY };
+        }
+
+        function onMouseUp(event) {
+            isDragging = false;
+        }
+
+        function onWindowResize() {
+            camera.aspect = threeContainer.clientWidth / threeContainer.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(threeContainer.clientWidth, threeContainer.clientHeight);
+        }
+
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            if (objectGroup && !isDragging) {
+                objectGroup.rotation.y += 0.005;
+            }
+            renderer.render(scene, camera);
+        }
+
+        // Functions to create different 3D objects
+        function create3DObject(objectName) {
+            // Remove previous objects
+            if (objectGroup) {
+                scene.remove(objectGroup);
+            }
+            objectGroup = new THREE.Group();
+            
+            // Materials for different objects
+            const metalMaterial = new THREE.MeshPhongMaterial({ color: 0x9CA3AF, shininess: 100, specular: 0x333333 });
+            const woodMaterial = new THREE.MeshPhongMaterial({ color: 0x92400E, shininess: 20 });
+            const plasticMaterial = new THREE.MeshPhongMaterial({ color: 0xCBD5E1, shininess: 50 });
+            const porcelainMaterial = new THREE.MeshPhongMaterial({ color: 0xE2E8F0, shininess: 80 });
+            const fabricMaterial = new THREE.MeshPhongMaterial({ color: 0xA855F7, shininess: 10 });
+            const glassMaterial = new THREE.MeshPhongMaterial({ color: 0xA5F3FC, transparent: true, opacity: 0.5 });
+            const brickMaterial = new THREE.MeshPhongMaterial({ color: 0x6e788c, shininess: 10 });
+
+            switch(objectName) {
+                case 'Stove':
+                    const stoveBase = new THREE.Mesh(new THREE.BoxGeometry(2, 2.5, 1.5), metalMaterial);
+                    stoveBase.position.y = -0.5;
+                    objectGroup.add(stoveBase);
+                    const burner1 = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 32), new THREE.MeshPhongMaterial({ color: 0x374151 }));
+                    burner1.position.set(-0.5, 0.9, 0.5);
+                    objectGroup.add(burner1);
+                    const burner2 = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 32), new THREE.MeshPhongMaterial({ color: 0x374151 }));
+                    burner2.position.set(0.5, 0.9, 0.5);
+                    objectGroup.add(burner2);
+                    break;
+                case 'Refrigerator':
+                    const fridgeBox = new THREE.Mesh(new THREE.BoxGeometry(2.5, 4, 2), plasticMaterial);
+                    fridgeBox.position.y = 0.5;
+                    objectGroup.add(fridgeBox);
+                    const freezerDoor = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1, 0.1), plasticMaterial);
+                    freezerDoor.position.set(0, 2.5, 1.05);
+                    objectGroup.add(freezerDoor);
+                    const handle1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.8, 0.1), metalMaterial);
+                    handle1.position.set(1.1, 2.5, 1.1);
+                    objectGroup.add(handle1);
+                    const handle2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.8, 0.1), metalMaterial);
+                    handle2.position.set(1.1, 0.8, 1.1);
+                    objectGroup.add(handle2);
+                    break;
+                case 'Faucet':
+                    const faucetMaterial = new THREE.MeshPhongMaterial({ color: 0x94A3B8, shininess: 100, specular: 0xeeeeee });
+                    const faucetBase = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.5, 32), faucetMaterial);
+                    faucetBase.position.y = -1.5;
+                    objectGroup.add(faucetBase);
+                    const pipe1 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2, 32), faucetMaterial);
+                    pipe1.position.y = -0.5;
+                    objectGroup.add(pipe1);
+                    const pipe2 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1, 32), faucetMaterial);
+                    pipe2.position.y = 0.5;
+                    pipe2.rotation.z = Math.PI / 2;
+                    objectGroup.add(pipe2);
+                    break;
+                case 'Sofa':
+                    const seat = new THREE.Mesh(new THREE.BoxGeometry(3, 0.5, 1.5), fabricMaterial);
+                    objectGroup.add(seat);
+                    const back = new THREE.Mesh(new THREE.BoxGeometry(3, 1.5, 0.5), fabricMaterial);
+                    back.position.z = -0.5;
+                    back.position.y = 1;
+                    objectGroup.add(back);
+                    const arm1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 1.5), fabricMaterial);
+                    arm1.position.x = -1.25;
+                    arm1.position.y = 0.25;
+                    objectGroup.add(arm1);
+                    const arm2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 1.5), fabricMaterial);
+                    arm2.position.x = 1.25;
+                    arm2.position.y = 0.25;
+                    objectGroup.add(arm2);
+                    break;
+                case 'Carpet':
+                    const carpet = new THREE.Mesh(new THREE.BoxGeometry(4, 0.1, 3), new THREE.MeshPhongMaterial({ color: 0x6D28D9, shininess: 5 }));
+                    carpet.position.y = -1.5;
+                    objectGroup.add(carpet);
+                    break;
+                case 'Fireplace':
+                    const base = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 0.5), brickMaterial);
+                    base.position.y = -0.5;
+                    objectGroup.add(base);
+                    const opening = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.6), new THREE.MeshPhongMaterial({ color: 0x1e293b, shininess: 5 }));
+                    objectGroup.add(opening);
+                    break;
+                case 'Bookshelf':
+                    const shelf = new THREE.Mesh(new THREE.BoxGeometry(2, 3, 0.5), woodMaterial);
+                    shelf.position.y = -0.5;
+                    objectGroup.add(shelf);
+                    const book1 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.4), new THREE.MeshPhongMaterial({ color: 0x881337 }));
+                    book1.position.set(-0.7, 0.5, 0);
+                    objectGroup.add(book1);
+                    const book2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.4), new THREE.MeshPhongMaterial({ color: 0xD97706 }));
+                    book2.position.set(0.1, 0.5, 0);
+                    objectGroup.add(book2);
+                    const book3 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.4), new THREE.MeshPhongMaterial({ color: 0x65A30D }));
+                    book3.position.set(0.9, 0.5, 0);
+                    objectGroup.add(book3);
+                    break;
+                case 'Porcelain Loo':
+                    const seatBase = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.3, 32), porcelainMaterial);
+                    objectGroup.add(seatBase);
+                    const bowl = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.1, 16, 100), porcelainMaterial);
+                    bowl.position.y = 0.15;
+                    objectGroup.add(bowl);
+                    const tank = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 0.4), porcelainMaterial);
+                    tank.position.y = 0.8;
+                    tank.position.z = -0.4;
+                    objectGroup.add(tank);
+                    break;
+                case 'Chrome Tap':
+                    const tapMaterial = new THREE.MeshPhongMaterial({ color: 0x94A3B8, shininess: 100, specular: 0xeeeeee });
+                    const tapBase = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1, 32), tapMaterial);
+                    tapBase.position.y = -0.5;
+                    objectGroup.add(tapBase);
+                    const tapSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.5, 32), tapMaterial);
+                    tapSpout.rotation.z = Math.PI / 2;
+                    tapSpout.position.y = 0.5;
+                    tapSpout.position.x = 0.25;
+                    objectGroup.add(tapSpout);
+                    break;
+                case 'Bath':
+                    const bath = new THREE.Mesh(new THREE.BoxGeometry(4, 1.5, 2), porcelainMaterial);
+                    objectGroup.add(bath);
+                    const water = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.2, 1.8), new THREE.MeshPhongMaterial({ color: 0x60A5FA, transparent: true, opacity: 0.8 }));
+                    water.position.y = 0.15;
+                    objectGroup.add(water);
+                    break;
+                case 'Sink':
+                    const sink = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.5, 32), porcelainMaterial);
+                    objectGroup.add(sink);
+                    const basin = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.5, 32), new THREE.MeshPhongMaterial({ color: 0x94A3B8 }));
+                    basin.position.y = 0.05;
+                    objectGroup.add(basin);
+                    break;
+                case 'Bed':
+                    const mattress = new THREE.Mesh(new THREE.BoxGeometry(3, 0.5, 2.5), fabricMaterial);
+                    objectGroup.add(mattress);
+                    const pillows = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.8), new THREE.MeshPhongMaterial({ color: 0x9333EA }));
+                    pillows.position.z = 1;
+                    pillows.position.y = 0.35;
+                    objectGroup.add(pillows);
+                    const headboard = new THREE.Mesh(new THREE.BoxGeometry(3, 1, 0.2), woodMaterial);
+                    headboard.position.y = 0.5;
+                    headboard.position.z = -1.2;
+                    objectGroup.add(headboard);
+                    break;
+                case 'Lamp':
+                    const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.5, 32), metalMaterial);
+                    objectGroup.add(lampBase);
+                    const lampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.5, 32), metalMaterial);
+                    lampPost.position.y = 1;
+                    objectGroup.add(lampPost);
+                    const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.6, 0.6, 32), plasticMaterial);
+                    lampShade.position.y = 1.8;
+                    objectGroup.add(lampShade);
+                    break;
+                case 'Dresser':
+                    const dresserBox = new THREE.Mesh(new THREE.BoxGeometry(2, 1.5, 1), woodMaterial);
+                    objectGroup.add(dresserBox);
+                    const drawer1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.4, 0.1), new THREE.MeshPhongMaterial({ color: 0x854d0e }));
+                    drawer1.position.y = 0.4;
+                    drawer1.position.z = 0.5;
+                    objectGroup.add(drawer1);
+                    const drawer2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.4, 0.1), new THREE.MeshPhongMaterial({ color: 0x854d0e }));
+                    drawer2.position.y = 0;
+                    drawer2.position.z = 0.5;
+                    objectGroup.add(drawer2);
+                    const drawer3 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.4, 0.1), new THREE.MeshPhongMaterial({ color: 0x854d0e }));
+                    drawer3.position.y = -0.4;
+                    drawer3.position.z = 0.5;
+                    objectGroup.add(drawer3);
+                    break;
+                case 'Window':
+                case 'Glass Window':
+                    const windowFrame = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 0.2), woodMaterial);
+                    objectGroup.add(windowFrame);
+                    const windowGlass = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.8, 0.1), glassMaterial);
+                    windowGlass.position.z = 0.15;
+                    objectGroup.add(windowGlass);
+                    break;
+                case 'Wooden Desk':
+                    const deskTop = new THREE.Mesh(new THREE.BoxGeometry(3, 0.2, 1), woodMaterial);
+                    objectGroup.add(deskTop);
+                    const deskLeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1, 0.2), woodMaterial);
+                    deskLeg1.position.x = 1.3;
+                    deskLeg1.position.y = -0.6;
+                    deskLeg1.position.z = 0.4;
+                    objectGroup.add(deskLeg1);
+                    const deskLeg2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1, 0.2), woodMaterial);
+                    deskLeg2.position.x = -1.3;
+                    deskLeg2.position.y = -0.6;
+                    deskLeg2.position.z = 0.4;
+                    objectGroup.add(deskLeg2);
+                    const deskLeg3 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1, 0.2), woodMaterial);
+                    deskLeg3.position.x = 1.3;
+                    deskLeg3.position.y = -0.6;
+                    deskLeg3.position.z = -0.4;
+                    objectGroup.add(deskLeg3);
+                    const deskLeg4 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1, 0.2), woodMaterial);
+                    deskLeg4.position.x = -1.3;
+                    deskLeg4.position.y = -0.6;
+                    deskLeg4.position.z = -0.4;
+                    objectGroup.add(deskLeg4);
+                    break;
+                case 'Metal Chair':
+                    const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(1, 0.2, 1), fabricMaterial);
+                    objectGroup.add(chairSeat);
+                    const chairBack = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 0.1), fabricMaterial);
+                    chairBack.position.y = 0.8;
+                    chairBack.position.z = -0.45;
+                    objectGroup.add(chairBack);
+                    break;
+                case 'Paper':
+                    const paper = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.05, 1), new THREE.MeshPhongMaterial({ color: 0xF8FAFC }));
+                    objectGroup.add(paper);
+                    break;
+                case 'Ink Pot':
+                    const inkPot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.8, 32), glassMaterial);
+                    objectGroup.add(inkPot);
+                    break;
+                default:
+                    const defaultBox = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshPhongMaterial({ color: 0x60a5fa }));
+                    objectGroup.add(defaultBox);
+                    break;
+            }
+            
+            scene.add(objectGroup);
+        }
+
+        const roomData = {
+            kitchen: {
+                svg: `
+                <svg class="w-full h-full" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="wallGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#E8F4F8;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#C2D9E2;stop-opacity:1" />
+                        </linearGradient>
+                        <linearGradient id="floorGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#A3B7C2;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#92A9B3;stop-opacity:1" />
+                        </linearGradient>
+                        <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+                            <feDropShadow dx="2" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.3"/>
+                        </filter>
+                    </defs>
+                    <rect x="0" y="0" width="800" height="600" fill="url(#wallGradient)" />
+                    <rect x="0" y="500" width="800" height="100" fill="url(#floorGradient)" />
+                    
+                    <rect id="refrigerator" class="clickable" x="50" y="150" width="100" height="350" fill="#CBD5E1" rx="10" style="filter:url(#shadow);"/>
+                    <rect x="70" y="170" width="60" height="20" fill="#94A3B8" />
+                    <rect x="70" y="300" width="60" height="200" fill="#94A3B8" />
+                    
+                    <rect id="stove" class="clickable" x="250" y="350" width="120" height="150" fill="#9CA3AF" rx="10" style="filter:url(#shadow);"/>
+                    <rect x="270" y="370" width="80" height="20" fill="#6B7280" />
+                    <circle cx="290" cy="420" r="15" fill="#374151" />
+                    <circle cx="330" cy="420" r="15" fill="#374151" />
+                    
+                    <path id="faucet" class="clickable" d="M450 350 L450 250 Q480 200 500 250 L500 350" stroke="#334155" stroke-width="8" fill="none" stroke-linecap="round" />
+                    <rect x="400" y="350" width="200" height="150" fill="#BCC8CF" style="filter:url(#shadow);"/>
+                </svg>
+                `,
+                items: {
+                    stove: {
+                        name: 'Stove',
+                        material: 'Stainless Steel & Cast Iron',
+                        elements: ['Iron', 'Chromium', 'Carbon'],
+                        molecules: ['Stainless Steel', 'Methane ($CH_4$)']
+                    },
+                    refrigerator: {
+                        name: 'Refrigerator',
+                        material: 'Coated Steel & Plastic',
+                        elements: ['Iron', 'Aluminum', 'Fluorine'],
+                        molecules: ['Aluminum Oxide ($Al_2O_3$)', 'Freon ($C_2H_2F_4$)']
+                    },
+                    faucet: {
+                        name: 'Faucet',
+                        material: 'Chrome-Plated Brass',
+                        elements: ['Copper', 'Zinc', 'Lead'],
+                        molecules: ['Brass', 'Water ($H_2O$)']
+                    }
+                }
+            },
+            livingroom: {
+                svg: `
+                <svg class="w-full h-full" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="wallGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#F0E8F4;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#D9C0E2;stop-opacity:1" />
+                        </linearGradient>
+                        <linearGradient id="floorGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#C4B0D0;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#A894B3;stop-opacity:1" />
+                        </linearGradient>
+                        <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+                            <feDropShadow dx="2" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.3"/>
+                        </filter>
+                    </defs>
+                    <rect x="0" y="0" width="800" height="600" fill="url(#wallGradient)" />
+                    <rect x="0" y="500" width="800" height="100" fill="url(#floorGradient)" />
+                    
+                    <rect id="sofa" class="clickable" x="150" y="350" width="350" height="150" fill="#A855F7" rx="20" style="filter:url(#shadow);"/>
+                    <path d="M150 350 C250 300 350 300 500 350" fill="#A855F7" style="filter:url(#shadow);"/>
+                    
+                    <rect id="carpet" class="clickable" x="100" y="510" width="450" height="80" fill="#6D28D9" rx="10" style="filter:url(#shadow);"/>
+                    
+                    <rect id="fireplace" class="clickable" x="550" y="300" width="200" height="200" fill="#A855F7" rx="10" style="filter:url(#shadow);"/>
+                    <rect id="bookshelf" class="clickable" x="50" y="100" width="100" height="400" fill="#92400E" rx="10" style="filter:url(#shadow);"/>
+                    <rect x="60" y="120" width="80" height="40" fill="#881337" rx="5" />
+                    <rect x="60" y="180" width="80" height="40" fill="#D97706" rx="5" />
+                    <rect x="60" y="240" width="80" height="40" fill="#65A30D" rx="5" />
+                </svg>
+                `,
+                items: {
+                    sofa: {
+                        name: 'Sofa',
+                        material: 'Polyester Fabric',
+                        elements: ['Carbon', 'Hydrogen', 'Oxygen'],
+                        molecules: ['Polyethylene terephthalate']
+                    },
+                    carpet: {
+                        name: 'Carpet',
+                        material: 'Nylon Fibers',
+                        elements: ['Carbon', 'Hydrogen', 'Oxygen', 'Nitrogen'],
+                        molecules: ['Nylon-6,6']
+                    },
+                    fireplace: {
+                        name: 'Fireplace',
+                        material: 'Brick & Wood',
+                        elements: ['Silicon', 'Aluminum', 'Iron', 'Carbon'],
+                        molecules: ['Aluminum Silicate', 'Lignin']
+                    },
+                    bookshelf: {
+                        name: 'Bookshelf',
+                        material: 'Oak Wood',
+                        elements: ['Carbon', 'Hydrogen', 'Oxygen'],
+                        molecules: ['Cellulose', 'Lignin']
+                    }
+                }
+            },
+            loo: {
+                svg: `
+                <svg class="w-full h-full" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="wallGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#F0F8FF;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#D6E8F6;stop-opacity:1" />
+                        </linearGradient>
+                        <pattern id="tilePattern" patternUnits="userSpaceOnUse" width="60" height="60">
+                            <rect x="0" y="0" width="60" height="60" fill="#E6F2FF" stroke="#D1E0F0" stroke-width="1.5" />
+                            <rect x="0" y="0" width="60" height="60" fill="url(#wallGradient)"/>
+                        </pattern>
+                        <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+                            <feDropShadow dx="2" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.3"/>
+                        </filter>
+                    </defs>
+                    <rect x="0" y="0" width="800" height="600" fill="url(#tilePattern)" />
+                    <rect id="bath" class="clickable" x="50" y="350" width="400" height="150" fill="#E2E8F0" rx="15" style="filter:url(#shadow);"/>
+                    <rect x="60" y="360" width="380" height="130" fill="#60A5FA" rx="10" />
+                    
+                    <rect id="porcelainloo" class="clickable" x="550" y="450" width="100" height="100" fill="#E2E8F0" rx="10" style="filter:url(#shadow);"/>
+                    <path d="M550 450 C550 350 650 350 650 450 Z" fill="#E2E8F0" />
+                    
+                    <rect id="chrometap" class="clickable" x="150" y="300" width="20" height="50" fill="#94A3B8" rx="5" style="filter:url(#shadow);"/>
+                    <circle cx="160" cy="300" r="10" fill="#64748B" />
+                    
+                    <rect id="sink" class="clickable" x="200" y="450" width="200" height="100" fill="#CBD5E1" rx="15" style="filter:url(#shadow);"/>
+                </svg>
+                `,
+                items: {
+                    porcelainloo: {
+                        name: 'Porcelain Loo',
+                        material: 'Vitreous China (Porcelain)',
+                        elements: ['Silicon', 'Aluminum', 'Oxygen'],
+                        molecules: ['Kaolinite ($Al_2Si_2O_5(OH)_4$)']
+                    },
+                    chrometap: {
+                        name: 'Chrome Tap',
+                        material: 'Chrome-Plated Brass',
+                        elements: ['Chromium', 'Copper', 'Zinc'],
+                        molecules: ['Chromium(III) oxide ($Cr_2O_3$)', 'Brass']
+                    },
+                    bath: {
+                        name: 'Bath',
+                        material: 'Acrylic Polymer',
+                        elements: ['Carbon', 'Hydrogen', 'Oxygen'],
+                        molecules: ['Polymethyl methacrylate']
+                    },
+                    sink: {
+                        name: 'Sink',
+                        material: 'Vitreous China (Porcelain)',
+                        elements: ['Silicon', 'Aluminum', 'Oxygen'],
+                        molecules: ['Kaolinite ($Al_2Si_2O_5(OH)_4$)']
+                    }
+                }
+            },
+            bedroom: {
+                svg: `
+                <svg class="w-full h-full" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="wallGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#F5F5FC;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#E2E2F0;stop-opacity:1" />
+                        </linearGradient>
+                        <linearGradient id="floorGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#C2C2D9;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#A8A8C2;stop-opacity:1" />
+                        </linearGradient>
+                        <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+                            <feDropShadow dx="2" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.3"/>
+                        </filter>
+                    </defs>
+                    <rect x="0" y="0" width="800" height="600" fill="url(#wallGradient)" />
+                    <rect x="0" y="500" width="800" height="100" fill="url(#floorGradient)" />
+                    
+                    <rect id="bed" class="clickable" x="100" y="350" width="400" height="150" fill="#6B21A8" rx="20" style="filter:url(#shadow);"/>
+                    <rect x="100" y="320" width="400" height="30" fill="#9333EA" />
+                    <rect id="lamp" class="clickable" x="550" y="250" width="50" height="200" fill="#EAB308" rx="10" style="filter:url(#shadow);"/>
+                    <path d="M575 250 A25 25 0 0 1 600 275 L600 300 H550 L550 275 A25 25 0 0 1 575 250" fill="#D97706" />
+                    
+                    <rect id="dresser" class="clickable" x="650" y="400" width="100" height="150" fill="#A16207" rx="10" style="filter:url(#shadow);"/>
+                    
+                    <rect id="window" class="clickable" x="50" y="100" width="150" height="150" fill="#A5F3FC" rx="10" style="filter:url(#shadow);"/>
+                    <rect x="50" y="100" width="150" height="150" fill="none" stroke="#2D3A4B" stroke-width="10" rx="10" />
+                </svg>
+                `,
+                items: {
+                    bed: {
+                        name: 'Bed',
+                        material: 'Pine Wood & Cotton',
+                        elements: ['Carbon', 'Hydrogen', 'Oxygen'],
+                        molecules: ['Cellulose ($(C_6H_{10}O_5)_n$)']
+                    },
+                    lamp: {
+                        name: 'Lamp',
+                        material: 'Metal & Glass',
+                        elements: ['Iron', 'Tungsten', 'Argon'],
+                        molecules: ['Tungsten Trioxide ($WO_3$)', 'Argon ($Ar$)']
+                    },
+                    dresser: {
+                        name: 'Dresser',
+                        material: 'Pine Wood',
+                        elements: ['Carbon', 'Hydrogen', 'Oxygen'],
+                        molecules: ['Cellulose']
+                    },
+                    window: {
+                        name: 'Window',
+                        material: 'Glass & Wood',
+                        elements: ['Silicon', 'Oxygen', 'Carbon'],
+                        molecules: ['Silica ($SiO_2$)']
+                    }
+                }
+            },
+            office: {
+                svg: `
+                <svg class="w-full h-full" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="wallGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#F4F8EC;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#E3EBCB;stop-opacity:1" />
+                        </linearGradient>
+                        <linearGradient id="floorGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:#C9D3A3;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#B3C28A;stop-opacity:1" />
+                        </linearGradient>
+                        <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+                            <feDropShadow dx="2" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.3"/>
+                        </filter>
+                    </defs>
+                    <rect x="0" y="0" width="800" height="600" fill="url(#wallGradient)" />
+                    <rect x="0" y="500" width="800" height="100" fill="url(#floorGradient)" />
+                    
+                    <rect id="desk" class="clickable" x="150" y="400" width="300" height="50" fill="#92400E" rx="10" style="filter:url(#shadow);"/>
+                    
+                    <rect id="chair" class="clickable" x="50" y="450" width="100" height="100" fill="#4B5563" rx="10" style="filter:url(#shadow);"/>
+                    
+                    <rect id="paper" class="clickable" x="200" y="350" width="80" height="40" fill="#F8FAFC" rx="5" style="filter:url(#shadow);"/>
+                    
+                    <circle id="inkpot" class="clickable" cx="350" cy="370" r="15" fill="#1E293B" style="filter:url(#shadow);"/>
+                    
+                    <rect id="glasswindow" class="clickable" x="550" y="100" width="150" height="150" fill="#A5F3FC" rx="10" style="filter:url(#shadow);"/>
+                    <rect x="550" y="100" width="150" height="150" fill="none" stroke="#2D3A4B" stroke-width="10" rx="10" />
+                </svg>
+                `,
+                items: {
+                    desk: {
+                        name: 'Wooden Desk',
+                        material: 'Walnut Wood',
+                        elements: ['Carbon', 'Hydrogen', 'Oxygen'],
+                        molecules: ['Cellulose ($(C_6H_{10}O_5)_n$)', 'Lignin ($C_9H_{10}O_2$)']
+                    },
+                    chair: {
+                        name: 'Metal Chair',
+                        material: 'Steel & Polyester',
+                        elements: ['Iron', 'Carbon', 'Hydrogen', 'Oxygen'],
+                        molecules: ['Steel', 'Polyethylene terephthalate']
+                    },
+                    paper: {
+                        name: 'Paper',
+                        material: 'Cellulose Fibers',
+                        elements: ['Carbon', 'Hydrogen', 'Oxygen'],
+                        molecules: ['Cellulose ($(C_6H_{10}O_5)_n$)']
+                    },
+                    inkpot: {
+                        name: 'Ink Pot',
+                        material: 'Glass',
+                        elements: ['Silicon', 'Oxygen'],
+                        molecules: ['Silicon Dioxide ($SiO_2$)']
+                    },
+                    glasswindow: {
+                        name: 'Glass Window',
+                        material: 'Glass & Aluminum',
+                        elements: ['Silicon', 'Sodium', 'Calcium', 'Aluminum'],
+                        molecules: ['Sodium Silicate ($Na_2SiO_3$)', 'Calcium Silicate ($CaSiO_3$)']
+                    }
+                }
+            }
+        };
+
+        const roomContainer = document.getElementById('room-container');
+        const modalOverlay = document.getElementById('modal-overlay');
+        const modalCard = document.getElementById('modal-card');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMaterial = document.getElementById('modal-material');
+        const modalElementsList = document.getElementById('modal-elements-list');
+        const modalMoleculesList = document.getElementById('modal-molecules-list');
+        const modalCloseBtn = document.getElementById('modal-close-btn');
+
+        function loadRoom(roomName) {
+            const room = roomData[roomName];
+            if (!room) return;
+            
+            // Set the current room
+            currentRoom = roomName;
+            
+            // Clear and load SVG
+            roomContainer.innerHTML = room.svg;
+        }
+
+        function showItemDetails(item) {
+            modalTitle.innerText = item.name;
+            modalMaterial.innerText = item.material;
+            
+            // Populate elements list
+            modalElementsList.innerHTML = '';
+            item.elements.forEach(element => {
+                const li = document.createElement('li');
+                li.innerText = element;
+                modalElementsList.appendChild(li);
+            });
+
+            // Populate molecules list
+            modalMoleculesList.innerHTML = '';
+            item.molecules.forEach(molecule => {
+                const li = document.createElement('li');
+                li.innerHTML = molecule;
+                modalMoleculesList.appendChild(li);
+            });
+
+            create3DObject(item.name);
+            modalOverlay.classList.remove('hidden');
+            modalCard.classList.remove('scale-95');
+            modalCard.classList.add('scale-100');
+        }
+
+        function closeModal() {
+            modalOverlay.classList.add('hidden');
+            modalCard.classList.remove('scale-100');
+            modalCard.classList.add('scale-95');
+        }
+
+        // Event Listeners
+        document.querySelectorAll('.room-btn').forEach(button => {
+            button.addEventListener('click', (event) => {
+                const roomName = event.target.dataset.room;
+                loadRoom(roomName);
+            });
+        });
+
+        roomContainer.addEventListener('click', (event) => {
+            const targetId = event.target.id;
+            // Use the stored currentRoom variable instead of parsing innerHTML
+            const roomItems = roomData[currentRoom].items;
+            if (roomItems[targetId]) {
+                showItemDetails(roomItems[targetId]);
+            }
+        });
+
+        modalCloseBtn.addEventListener('click', closeModal);
+        modalOverlay.addEventListener('click', (event) => {
+            if (event.target.id === 'modal-overlay') {
+                closeModal();
+            }
+        });
+
+        // Load the default room on page load
+        window.onload = function() {
+            loadRoom('kitchen');
+            initThreeScene();
+            animate();
+        };
+    </script>
+</body>
+</html>
